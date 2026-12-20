@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Protocol Explorer</title>
+<style>
+  :root {
+    --bg: #f8fafc; --panel: #ffffff; --border: #e2e8f0;
+    --text: #0f172a; --muted: #64748b; --accent: #1d4ed8;
+    --green: #16a34a; --amber: #d97706;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 16px; }
+  .wrap { max-width: 1440px; margin: 0 auto; }
+
+  header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 16px; margin-bottom: 16px;
+  }
+  header h1 { font-size: 18px; color: var(--accent); letter-spacing: 1px; }
+  .osi-bar { display: flex; gap: 4px; margin-left: auto; align-items: center; }
+  .osi-bar span.lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-right: 4px; }
+  .osi-btn {
+    width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .osi-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 290px 1fr 330px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1100px) { .main-grid { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .panel-title {
+    background: var(--bg); border-bottom: 1px solid var(--border);
+    padding: 10px 14px; font-size: 13px; font-weight: 700; color: var(--accent);
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+
+  .tabs { display: flex; padding: 10px; gap: 6px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .tab {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 4px 8px; font-size: 11px; font-weight: 700; color: var(--muted); cursor: pointer;
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tab .cnt { opacity: .7; margin-left: 3px; }
+
+  .proto-list { max-height: 760px; overflow-y: auto; }
+  .proto-item { border-bottom: 1px solid var(--border); }
+  .proto-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; }
+  .proto-row:hover { background: var(--bg); }
+  .proto-item.selected > .proto-row { background: #eff6ff; border-left: 3px solid var(--accent); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; border: 1.5px solid var(--muted); }
+  .dot.done { background: var(--green); border-color: var(--green); }
+  .dot.progress { background: var(--amber); border-color: var(--amber); }
+  .dot.empty { background: transparent; }
+  .proto-meta { flex: 1; }
+  .proto-name { font-size: 13px; font-weight: 700; }
+  .proto-desc { font-size: 11px; color: var(--muted); }
+  .chev { color: var(--muted); font-size: 14px; }
+
+  .steps-list { display: none; padding: 6px 12px 12px 22px; background: #fff; }
+  .proto-item.selected .steps-list { display: block; }
+  .step-item {
+    display: flex; gap: 10px; padding: 6px 0; cursor: pointer;
+    border-bottom: 1px dashed var(--border);
+  }
+  .step-item:last-child { border-bottom: none; }
+  .step-num {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--bg);
+    border: 1px solid var(--border); font-size: 10px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--muted); flex: 0 0 20px;
+  }
+  .step-item.active .step-num { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .step-t { font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .step-item.active .step-t { color: var(--accent); }
+  .step-d { font-size: 11px; color: var(--muted); }
+
+  .flow-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+  }
+  .flow-head h2 { font-size: 14px; color: var(--accent); text-transform: uppercase; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+
+  .pkt-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .pkt-table th { background: var(--bg); color: var(--muted); font-size: 10px; text-transform: uppercase; padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+  .pkt-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); }
+  .pkt-table tr { cursor: pointer; }
+  .pkt-table tr:hover { background: var(--bg); }
+  .pkt-table tr.active { background: #eff6ff; }
+  .pkt-num { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 10px; font-weight: 700; }
+  .badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; background: #e2e8f0; color: #334155; }
+  .badge.DNS { background: #dbeafe; color: #1e40af; }
+  .badge.TCP { background: #dcfce7; color: #166534; }
+  .badge.UDP { background: #fce7f3; color: #9d174d; }
+  .badge.TLS, .badge.TLSv1.3 { background: #ffe4e6; color: #9f1239; }
+  .badge.HTTP, .badge.HTTPS { background: #fef3c7; color: #92400e; }
+  .badge.QUIC, .badge.WireGuard, .badge.IPsec { background: #f3e8ff; color: #6b21a8; }
+
+  .lost-tag { background: #fee2e2; color: #991b1b; font-size: 9px; padding: 1px 4px; border-radius: 3px; margin-left: 4px; font-weight: 700; }
+
+  .overview-body { padding: 14px; }
+  .proto-title { font-size: 20px; font-weight: 800; color: var(--accent); }
+  .proto-status { float: right; background: #dcfce7; color: #166534; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+  .proto-sub { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .proto-desc { font-size: 12px; line-height: 1.5; margin-bottom: 14px; color: #334155; }
+  .char-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .char-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .char-table td:first-child { color: var(--muted); text-transform: uppercase; font-size: 10px; font-weight: 700; width: 45%; }
+
+  .detail-box { padding: 12px 14px; border-top: 1px solid var(--border); background: #f8fafc; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PROTOCOL EXPLORER</h1>
+    <div class="osi-bar" id="osiBar"><span class="lbl">Уровень OSI:</span></div>
+  </header>
+
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-title">Интернет-протоколы</div>
+      <div class="tabs" id="tabs"></div>
+      <div class="proto-list" id="protoList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="flow-head">
+        <h2>Поток пакетов</h2>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div style="max-height: 760px; overflow-y: auto;">
+        <table class="pkt-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Время</th><th>Источник</th><th>Назначение</th>
+              <th>Протокол</th><th>Инфо</th><th>Размер</th>
+            </tr>
+          </thead>
+          <tbody id="pktBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Обзор протокола</div>
+      <div class="overview-body" id="overviewBody"></div>
+      <div class="detail-box" id="pktDetail">Выберите пакет в таблице, чтобы увидеть детали.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// РОВНО 39 ПРОТОКОЛОВ (в порядке скриншотов)
+// ================================================================
+const protocols = [
+  // ---------- ПРИЛОЖЕНИЯ (19) ----------
+  { id:"http", name:"HTTP", desc:"Hypertext Transfer Protocol", cat:"app", status:"done", osi:7, sub:"Hypertext Transfer Protocol",
+    text:"HTTP — протокол веба: клиент запрашивает ресурс, например HTML-страницу, а сервер отвечает кодом состояния, заголовками и обычно телом. Каждый обмен — это один запрос и один ответ, записанные читаемым текстом в HTTP/1.1.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт по умолчанию","80 (HTTPS: 443)"],["Транспортный","TCP"],["Формат данных","Текст (заголовки + необязательное тело)"],["Частые методы","GET, POST, PUT, DELETE, HEAD"],["Описан в","RFC 9110, RFC 9112"]],
+    steps:[{n:1,t:"Запрос клиента",d:"Браузер готовит запрос"},{n:2,t:"Разрешение DNS",d:"Находит IP-адрес сервера"},{n:3,t:"TCP-соединение",d:"Устанавливает надёжную связь"},{n:4,t:"Обмен HTTP",d:"Сообщения запроса и ответа"},{n:5,t:"Отрисовка страницы",d:"Браузер показывает содержимое"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"8.8.8.8",proto:"DNS",info:"Standard query A www.example.com",size:"75 B"},{n:2,time:"0.012s",src:"8.8.8.8",dst:"192.168.1.10",proto:"DNS",info:"Standard query response A 203.0.113.10",size:"91 B"},{n:3,time:"0.024s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52344 → 80 [SYN] Seq=0",size:"66 B"},{n:4,time:"0.041s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"80 → 52344 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:5,time:"0.058s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52344 → 80 [ACK] Seq=1 Ack=1",size:"60 B"},{n:6,time:"0.058s",src:"192.168.1.10",dst:"203.0.113.10",proto:"HTTP",info:"GET / HTTP/1.1",size:"484 B"},{n:7,time:"0.076s",src:"203.0.113.10",dst:"192.168.1.10",proto:"HTTP",info:"HTTP/1.1 200 OK (text/html), 9 сегментов",size:"12.8 KB"}] },
+
+  { id:"https", name:"HTTPS", desc:"Защищённый HTTP", cat:"app", status:"progress", osi:7, sub:"Защищённый HTTP",
+    text:"HTTPS — это HTTP, отправленный через зашифрованное соединение TLS. TLS доказывает сертификатом, что сервер тот, за кого себя выдаёт, согласует свежие ключи шифрования, а затем защищает каждый запрос и ответ от чтения и изменения в пути.",
+    chars:[["Уровень","Прикладной (HTTP поверх TLS)"],["Порт по умолчанию","443"],["Транспортный","TCP"],["Безопасность","TLS 1.3 (1.2 ещё распространён)"],["Доказывает","Подлинность сервера (сертификат)"],["Описан в","RFC 9110, RFC 8446"]],
+    steps:[{n:1,t:"Защищённый запрос",d:"Браузер запрашивает https://"},{n:2,t:"DNS-запрос",d:"Тот же запрос, что и для HTTP, без шифрования"},{n:3,t:"Рукопожатие TCP",d:"Открывает соединение с портом 443"},{n:4,t:"Рукопожатие TLS",d:"Согласует ключи, проверяет сертификат"},{n:5,t:"Зашифрованный обмен",d:"HTTP внутри записей TLS"},{n:6,t:"Отрисовка страницы",d:"Браузер показывает замок"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"8.8.8.8",proto:"DNS",info:"Standard query A www.example.com",size:"75 B"},{n:2,time:"0.012s",src:"8.8.8.8",dst:"192.168.1.10",proto:"DNS",info:"Standard query response A 203.0.113.10",size:"91 B"},{n:3,time:"0.024s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52411 → 443 [SYN] Seq=0",size:"66 B"},{n:4,time:"0.041s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"443 → 52411 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:5,time:"0.058s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52411 → 443 [ACK] Seq=1 Ack=1",size:"60 B"},{n:6,time:"0.058s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TLSv1.3",info:"Client Hello (SNI=www.example.com), 2 сегмента",size:"1.9 KB"},{n:7,time:"0.076s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TLSv1.3",info:"Server Hello + зашифрованное рукопожатие, 3 сегмента",size:"4.0 KB"}] },
+
+  { id:"websocket", name:"WebSocket", desc:"Двусторонние веб-сообщения", cat:"app", status:"progress", osi:7, sub:"The WebSocket Protocol",
+    text:"WebSocket держит открытым одно соединение между веб-страницей и сервером, так что любая сторона может отправить сообщение в любой момент: чаты, счёт матчей в реальном времени, игры, общие документы. Он начинается как обычный HTTP-запрос с просьбой об upgrade; после этого сообщения идут небольшими кадрами с заголовком всего в несколько байт.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порты","80 (ws://), 443 (wss://)"],["Начинается как","HTTP-запрос (Upgrade)"],["Затем","Кадры в обе стороны, в любое время"],["Заголовок кадра","2-14 байт"],["Описан в","RFC 6455"]],
+    steps:[{n:1,t:"TCP-соединение",d:"TCP к серверу, как для HTTP"},{n:2,t:"Запрос Upgrade",d:"HTTP-запрос с Upgrade: websocket"},{n:3,t:"Смена протокола",d:"101: дальше — WebSocket"},{n:4,t:"Обновления в реальном времени",d:"Маленькие кадры с обеих сторон"},{n:5,t:"Поддержание связи",d:"Ping и pong"},{n:6,t:"Закрытие",d:"По кадру закрытия в каждую сторону"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52360 → 80 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.017s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"80 → 52360 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52360 → 80 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"HTTP",info:"GET /chat HTTP/1.1",size:"547 B"},{n:5,time:"0.052s",src:"203.0.113.10",dst:"192.168.1.10",proto:"HTTP",info:"HTTP/1.1 101 Switching Protocols",size:"183 B"},{n:6,time:"2.400s",src:"192.168.1.10",dst:"203.0.113.10",proto:"WebSocket",info:"WebSocket Text [FIN] [MASKED]",size:"65 B"},{n:7,time:"6.810s",src:"192.168.1.10",dst:"203.0.113.10",proto:"WebSocket",info:"WebSocket Text [FIN]",size:"69 B"}] },
+
+  { id:"webrtc", name:"WebRTC", desc:"Видеозвонки в браузере", cat:"app", status:"progress", osi:7, sub:"Web Real-Time Communication",
+    text:"WebRTC позволяет двум браузерам звонить друг другу, а звук, видео и данные идут напрямую между ними, а не через сервер. Сервер лишь знакомит их: они обмениваются описаниями того, что могут отправлять и где их можно достичь (сигнализация), находят путь через оба домашних маршрутизатора с помощью ICE и STUN, шифруют через DTLS и отправляют медиа по UDP как SRTP.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Медиа по","UDP (SRTP)"],["Установка","SDP, ICE, STUN, DTLS"],["Шифрование","Всегда включено"],["Работает в","Всех основных браузерах"],["Описан в","W3C; RFC 8825 и другие"]],
+    steps:[{n:1,t:"Вход в звонок",d:"Через сервер сигнализации"},{n:2,t:"Публичный адрес?",d:"Спросить сервер STUN"},{n:3,t:"Предложение",d:"Описание SDP через сервер"},{n:4,t:"Ответ",d:"Отвечает браузер Sam"},{n:5,t:"Пробиться насквозь",d:"Проверки напрямую друг к другу"},{n:6,t:"Рукопожатие DTLS",d:"Ключи для медиа"},{n:7,t:"Медиа идут",d:"Звук и видео напрямую"},{n:8,t:"Напрямую между узлами",d:"А когда так нельзя"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TLSv1.3",info:"Application Data (WebSocket: join)",size:"109 B"},{n:2,time:"0.018s",src:"192.168.1.10",dst:"192.168.1.10",proto:"TLSv1.3",info:"Application Data (WebSocket: peer)",size:"106 B"},{n:3,time:"0.040s",src:"192.168.1.10",dst:"192.0.2.19",proto:"STUN",info:"Binding Request",size:"62 B"},{n:4,time:"0.050s",src:"192.0.2.19",dst:"192.168.1.10",proto:"STUN",info:"Binding Success Response XOR-MAPPED-ADDRESS: 198.51.100.7:61022",size:"74 B"},{n:5,time:"0.070s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TLSv1.3",info:"Application Data (WebSocket: offer), 4 сегмента",size:"4.9 KB"},{n:6,time:"0.088s",src:"203.0.113.10",dst:"198.51.100.200",proto:"TLSv1.3",info:"Application Data (WebSocket: offer), 4 сегмента",size:"4.9 KB"},{n:7,time:"2.400s",src:"198.51.100.200",dst:"203.0.113.10",proto:"TLSv1.3",info:"Application Data (WebSocket: answer), 3 сегмента",size:"3.1 KB"}] },
+
+  { id:"sip", name:"SIP", desc:"Звонки через интернет", cat:"app", status:"empty", osi:7, sub:"Протокол инициирования сеанса",
+    text:"SIP устанавливает телефонные звонки через интернет: офисные настольные телефоны, телефонные приложения и провайдеры за ними. Телефон входит на SIP-сервер своего провайдера. Чтобы кому-то позвонить, он отправляет INVITE; другой телефон звонит и отвечает, и оба договариваются, как передавать голос, который затем идёт как RTP. Сообщения — обычный текст, очень похожий на HTTP.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","UDP или TCP 5060"],["Установление","INVITE, 180, 200, ACK"],["Голос","RTP, описанный в SDP"],["Кодек здесь","G.711, 64 kbit/s"],["Описан в","RFC 3261"]],
+    steps:[{n:1,t:"Вход",d:"Телефон сообщает серверу, где он"},{n:2,t:"Звонок Bob",d:"INVITE, который передаёт сервер"},{n:3,t:"Звонит",d:"Ответ идёт тем же путём"},{n:4,t:"Ответил",d:"200 OK, затем ACK"},{n:5,t:"Разговор",d:"Голос идёт как RTP"},{n:6,t:"Отбой",d:"BYE и 200 OK"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.50",proto:"SIP",info:"Request: REGISTER sip:example.net",size:"349 B"},{n:2,time:"0.021s",src:"203.0.113.50",dst:"192.168.1.10",proto:"SIP",info:"Status: 401 Unauthorized",size:"395 B"},{n:3,time:"0.042s",src:"192.168.1.10",dst:"203.0.113.50",proto:"SIP",info:"Request: REGISTER sip:example.net",size:"534 B"},{n:4,time:"0.063s",src:"203.0.113.50",dst:"192.168.1.10",proto:"SIP",info:"Status: 200 OK (REGISTER)",size:"347 B"},{n:5,time:"2.500s",src:"192.168.1.10",dst:"203.0.113.50",proto:"SIP/SDP",info:"Request: INVITE sip:bob@example.net",size:"539 B"},{n:6,time:"2.521s",src:"203.0.113.50",dst:"192.168.1.10",proto:"SIP",info:"Status: 100 Trying",size:"294 B"},{n:7,time:"2.521s",src:"203.0.113.50",dst:"198.51.100.200",proto:"SIP/SDP",info:"Request: INVITE sip:bob@192.168.0.23:5060",size:"658 B"}] },
+
+  { id:"rtsp", name:"RTSP", desc:"Потоки с IP-камер", cat:"app", status:"progress", osi:7, sub:"Протокол потоковой передачи в реальном времени",
+    text:"RTSP — это то, как видеоплееры, регистраторы и приложения безопасности получают живое видео с IP-камер. Он работает как пульт: плеер спрашивает, что предлагает камера, настраивает поток и говорит PLAY, а позже TEARDOWN, текстовыми сообщениями, очень похожими на HTTP. Само видео не идёт через RTSP: оно идёт отдельно как RTP, здесь по UDP.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","TCP 554"],["Команды","SETUP, PLAY, TEARDOWN"],["Видео","RTP, описанный в SDP"],["Кодек здесь","H.264"],["Описан в","RFC 2326 (2.0: RFC 7826)"]],
+    steps:[{n:1,t:"Что ты умеешь?",d:"OPTIONS по TCP-соединению"},{n:2,t:"Описание потока",d:"SDP говорит, что это за видео"},{n:3,t:"Настройка",d:"Договориться о портах для видео"},{n:4,t:"Воспроизведение",d:"Кнопка PLAY на пульте"},{n:5,t:"Видео приходит",d:"Ключевой кадр в пакетах RTP"},{n:6,t:"Стоп",d:"TEARDOWN завершает сеанс"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"192.168.1.64",proto:"TCP",info:"52510 → 554 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.002s",src:"192.168.1.10",dst:"192.168.1.10",proto:"TCP",info:"554 → 52510 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.004s",src:"192.168.1.10",dst:"192.168.1.64",proto:"TCP",info:"52510 → 554 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.004s",src:"192.168.1.10",dst:"192.168.1.64",proto:"RTSP",info:"OPTIONS rtsp://192.168.1.64:554/stream1 RTSP/1.0",size:"180 B"},{n:5,time:"0.007s",src:"192.168.1.64",dst:"192.168.1.10",proto:"RTSP",info:"Reply: RTSP/1.0 200 OK",size:"154 B"},{n:6,time:"0.010s",src:"192.168.1.10",dst:"192.168.1.64",proto:"RTSP",info:"DESCRIBE rtsp://192.168.1.64:554/stream1 RTSP/1.0",size:"206 B"},{n:7,time:"0.013s",src:"192.168.1.64",dst:"192.168.1.10",proto:"RTSP",info:"Reply: RTSP/1.0 401 Unauthorized",size:"158 B"}] },
+
+  { id:"rtmp", name:"RTMP", desc:"Загрузка трансляций", cat:"app", status:"progress", osi:7, sub:"Протокол обмена сообщениями в реальном времени",
+    text:"RTMP — это то, как большинство стримеров отправляют живое видео на платформу: OBS и другие приложения толкают его на сервер приёма, а тот превращает его в трансляции для зрителей. Созданный для Flash, он пережил Flash как способ загрузки. Всё делит одно TCP-соединение: команды, звук и видео, нарезанные на чанки.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","TCP 1935"],["Несёт","Видео H.264, звук AAC"],["Команды","Кодируются в AMF0"],["Защищённая версия","RTMPS, поверх TLS"],["Описан в","Спецификация Adobe (2012)"]],
+    steps:[{n:1,t:"Рукопожатие",d:"TCP, затем своё у RTMP"},{n:2,t:"Подключение",d:"К приложению live на сервере"},{n:3,t:"Создание потока",d:"createStream возвращает stream 1"},{n:4,t:"Публикация",d:"Ключ трансляции выходит в эфир"},{n:5,t:"Картинка и звук",d:"Метаданные, настройки, потом кадры"},{n:6,t:"Конец трансляции",d:"FCUnpublish и deleteStream"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52630 → 1935 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.017s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"1935 → 52630 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52630 → 1935 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"RTMP",info:"Handshake C0+C1, 2 сегмента",size:"1.6 KB"},{n:5,time:"0.052s",src:"203.0.113.10",dst:"192.168.1.10",proto:"RTMP",info:"Handshake S0+S1+S2, 3 сегмента",size:"3.2 KB"},{n:6,time:"0.070s",src:"192.168.1.10",dst:"203.0.113.10",proto:"RTMP",info:"Handshake C2, 2 сегмента",size:"1.6 KB"},{n:7,time:"0.071s",src:"192.168.1.10",dst:"203.0.113.10",proto:"RTMP",info:"Set Chunk Size 4096|connect('live')",size:"257 B"}] },
+
+  { id:"quic", name:"QUIC", desc:"HTTP/3 поверх UDP", cat:"app", status:"empty", osi:4, sub:"HTTP/3 поверх QUIC",
+    text:"QUIC — более новый транспорт, работающий поверх UDP со встроенным TLS 1.3. Его первые пакеты выполняют рукопожатия транспорта и шифрования вместе, так что запрос страницы может уйти после одного кругового обмена. Он несёт много потоков сразу, поэтому один потерянный пакет не задерживает остальные, и он переживает смену сети. HTTP/3 — это HTTP поверх QUIC.",
+    chars:[["Уровень","Транспортный (уровень 4)"],["Работает поверх","UDP, порт 443"],["Шифрование","TLS 1.3, всегда"],["Рукопожатие","1 круговой обмен (0 при возвращении)"],["Потоки","Много, независимые"],["Описан в","RFC 9000, RFC 9114"]],
+    steps:[{n:1,t:"Выбор HTTP/3",d:"Прошлый визит сказал, что можно"},{n:2,t:"Пакеты Initial",d:"Client Hello — сразу"},{n:3,t:"Server Hello",d:"Затем сертификат, зашифрованный"},{n:4,t:"Finished + GET",d:"Запрос через один круговой обмен"},{n:5,t:"Ответ",d:"В своём потоке"},{n:6,t:"Новая сеть",d:"Узнаётся по ID, а не по адресу"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"QUIC",info:"Initial, CRYPTO (Client Hello, часть 1)",size:"1292 B"},{n:2,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"QUIC",info:"Initial, CRYPTO (Client Hello, часть 2), PADDING",size:"1292 B"},{n:3,time:"0.018s",src:"203.0.113.10",dst:"192.168.1.10",proto:"QUIC",info:"Initial, ACK, CRYPTO (Server Hello)",size:"1304 B"},{n:4,time:"0.018s",src:"203.0.113.10",dst:"192.168.1.10",proto:"QUIC",info:"Handshake, CRYPTO (сертификат, часть 1)",size:"1392 B"},{n:5,time:"0.018s",src:"203.0.113.10",dst:"192.168.1.10",proto:"QUIC",info:"Handshake, CRYPTO (сертификат, часть 2)",size:"1392 B"},{n:6,time:"0.018s",src:"203.0.113.10",dst:"192.168.1.10",proto:"QUIC",info:"Handshake, CRYPTO (Certificate Verify, Finished)",size:"272 B"},{n:7,time:"0.036s",src:"203.0.113.10",dst:"192.168.1.10",proto:"QUIC",info:"Initial, ACK, PADDING; Handshake, ACK, CRYPTO (Finished)",size:"1292 B"}] },
+
+  { id:"radius", name:"RADIUS", desc:"Корпоративный Wi-Fi с 802.1X", cat:"app", status:"empty", osi:2, sub:"RADIUS и 802.1X (корпоративный Wi-Fi)",
+    text:"Офисы, университеты и eduroam используют вместо общего пароля 802.1X: каждый человек или устройство входит со своей учётной записью или сертификатом, которые проверяет сервер RADIUS. Точка доступа не знает паролей. Она передаёт вход — серию сообщений EAP — между ноутбуком и сервером и пускает ноутбук только тогда, когда сервер скажет «да».",
+    chars:[["Уровень","Канальный (уровень 2)"],["Стандарт","IEEE 802.1X"],["Вход","EAP (здесь EAP-TLS)"],["Проверяет","RADIUS, UDP 1812"],["Ключи","Свои для каждого входа"]],
+    steps:[{n:1,t:"Кто вы?",d:"Точка доступа запрашивает идентификацию"},{n:2,t:"Вопрос к RADIUS",d:"Вход уходит на сервер"},{n:3,t:"TLS внутри EAP",d:"Сервер доказывает, кто он"},{n:4,t:"Доказательство ноутбука",d:"Собственный сертификат"},{n:5,t:"Рукопожатие завершено",d:"Больше нечего отправлять"},{n:6,t:"Access-Accept",d:"И ключ для точки доступа"},{n:7,t:"4-шаговое рукопожатие",d:"Как дома, но из другого ключа"},{n:8,t:"Зачем Enterprise",d:"Одна учётная запись на человека"}],
+    packets:[{n:1,time:"0.000s",src:"00:00:5e:00:53:01",dst:"00:00:5e:00:53:10",proto:"EAP",info:"Request, Identity",size:"43 B"},{n:2,time:"0.004s",src:"00:00:5e:00:53:10",dst:"00:00:5e:00:53:01",proto:"EAP",info:"Response, Identity",size:"59 B"},{n:3,time:"0.006s",src:"192.168.1.2",dst:"192.168.1.20",proto:"RADIUS",info:"Access-Request id=81",size:"190 B"},{n:4,time:"0.008s",src:"192.168.1.20",dst:"192.168.1.2",proto:"RADIUS",info:"Access-Challenge id=81",size:"106 B"},{n:5,time:"0.009s",src:"00:00:5e:00:53:01",dst:"00:00:5e:00:53:10",proto:"EAP",info:"Request, TLS EAP (EAP-TLS)",size:"44 B"},{n:6,time:"0.012s",src:"00:00:5e:00:53:10",dst:"00:00:5e:00:53:01",proto:"EAP",info:"Response, TLS EAP: Client Hello",size:"261 B"},{n:7,time:"0.014s",src:"192.168.1.2",dst:"192.168.1.20",proto:"RADIUS",info:"Access-Request id=82: Client Hello",size:"410 B"}] },
+
+  { id:"captive", name:"Captive Portal", desc:"Вход в Wi-Fi в отелях и кафе", cat:"app", status:"empty", osi:7, sub:"Страницы входа в Wi-Fi",
+    text:"Отели, кафе, аэропорты и поезда часто ставят перед своим Wi-Fi страницу входа. Пока вы не примете условия (или не заплатите), маршрутизатор ничего не выпускает в интернет. Он перехватывает первый открытый HTTP-запрос вашего устройства и отвечает перенаправлением на свою страницу; устройство замечает это, потому что знакомая ему тестовая страница возвращается неправильной.",
+    chars:[["Где","Отели, кафе, аэропорты"],["Как","Перехватывает открытые HTTP-запросы"],["Замечает","Тестовая страница системы"],["Вход","Пропускает ваш MAC-адрес"],["Описан в","RFC 8910 (доп. DHCP)"]],
+    steps:[{n:1,t:"Подключён, но без интернета",d:"Адрес есть, выхода нет"},{n:2,t:"Проверка интернета",d:"Windows проверяет тестовую страницу"},{n:3,t:"Перенаправление",d:"Неправильный ответ выдаёт подмену"},{n:4,t:"Страница входа",d:"Её отдаёт сам маршрутизатор"},{n:5,t:"Принятие условий",d:"Маршрутизатор выпускает ноутбук"},{n:6,t:"В сети",d:"Та же проверка, теперь настоящая"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"192.168.1.1",proto:"DNS",info:"Standard query A www.msftconnecttest.com",size:"83 B"},{n:2,time:"0.026s",src:"192.168.1.1",dst:"192.168.1.10",proto:"DNS",info:"Standard query response A 203.0.113.30",size:"99 B"},{n:3,time:"0.030s",src:"192.168.1.10",dst:"203.0.113.30",proto:"TCP",info:"52410 → 80 [SYN] Seq=0",size:"66 B"},{n:4,time:"0.032s",src:"203.0.113.30",dst:"192.168.1.10",proto:"TCP",info:"80 → 52410 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:5,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.30",proto:"TCP",info:"52410 → 80 [ACK] Seq=1 Ack=1",size:"60 B"},{n:6,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.30",proto:"HTTP",info:"GET /connecttest.txt HTTP/1.1",size:"165 B"},{n:7,time:"0.037s",src:"203.0.113.30",dst:"192.168.1.10",proto:"HTTP",info:"HTTP/1.1 302 Found",size:"150 B"}] },
+
+  { id:"smtp", name:"SMTP", desc:"Simple Mail Transfer Protocol", cat:"app", status:"empty", osi:7, sub:"Simple Mail Transfer Protocol",
+    text:"SMTP переносит почту: из вашего почтового приложения на сервер провайдера, а с этого сервера на сервер получателя. Это разговор короткими текстовыми командами, на каждую из которых приходит трёхзначный код ответа. Чтение почты — другая задача, её решают IMAP или POP3.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порты","465/587 отправка, 25 пересылка"],["Транспортный","TCP, обычно с TLS"],["Команды","EHLO, MAIL, RCPT, DATA"],["Ответы","2xx ок, 3xx продолжай, 4/5xx ошибка"],["Описан в","RFC 5321, RFC 6409"]],
+    steps:[{n:1,t:"Защищённое подключение",d:"Порт 465, TLS с самого начала"},{n:2,t:"Приветствие и вход",d:"EHLO, затем AUTH"},{n:3,t:"Отправка письма",d:"Конверт, затем содержимое"},{n:4,t:"Поиск сервера Bob",d:"Запрос MX в DNS"},{n:5,t:"Сервер — серверу",d:"Порт 25, переход на TLS через STARTTLS"},{n:6,t:"Доставка",d:"Та же транзакция ещё раз"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.25",proto:"TCP",info:"52900 → 465 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.015s",src:"203.0.113.25",dst:"192.168.1.10",proto:"TCP",info:"465 → 52900 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.030s",src:"192.168.1.10",dst:"203.0.113.25",proto:"TCP",info:"52900 → 465 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.030s",src:"192.168.1.10",dst:"203.0.113.25",proto:"TLSv1.3",info:"Client Hello (SNI=smtp.example.com)",size:"571 B"},{n:5,time:"0.045s",src:"203.0.113.25",dst:"192.168.1.10",proto:"TLSv1.3",info:"Server Hello + зашифрованное рукопожатие, 2 сегмента",size:"2.9 KB"},{n:6,time:"0.062s",src:"192.168.1.10",dst:"203.0.113.25",proto:"TLSv1.3",info:"Change Cipher Spec, Finished (зашифровано)",size:"118 B"},{n:7,time:"0.077s",src:"203.0.113.25",dst:"192.168.1.10",proto:"SMTP (TLS)",info:"220 smtp.example.com ESMTP Postfix",size:"112 B"}] },
+
+  { id:"pop3", name:"POP3", desc:"Post Office Protocol v3", cat:"app", status:"empty", osi:7, sub:"Post Office Protocol, версия 3",
+    text:"POP3 позволяет почтовому приложению скачивать письма из ящика на сервере. Он создан для одного устройства, которое забирает почту и удаляет её с сервера. Команды — короткие слова, а каждый ответ начинается с +OK или -ERR.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порты","995 (TLS), 110 (STLS)"],["Транспортный","TCP"],["Модель","Скачать, затем удалить"],["Ответы","+OK или -ERR"],["Описан в","RFC 1939"]],
+    steps:[{n:1,t:"Защищённое подключение",d:"Порт 995, TLS с самого начала"},{n:2,t:"Вход",d:"USER, затем PASS"},{n:3,t:"Проверка ящика",d:"STAT и LIST"},{n:4,t:"Скачивание",d:"RETR 1"},{n:5,t:"Удаление и выход",d:"Удаляется только при QUIT"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"198.51.100.110",proto:"TCP",info:"53010 → 995 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.015s",src:"198.51.100.110",dst:"192.168.1.10",proto:"TCP",info:"995 → 53010 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.030s",src:"192.168.1.10",dst:"198.51.100.110",proto:"TCP",info:"53010 → 995 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.030s",src:"192.168.1.10",dst:"198.51.100.110",proto:"TLSv1.3",info:"Client Hello (SNI=pop.example.org)",size:"571 B"},{n:5,time:"0.045s",src:"198.51.100.110",dst:"192.168.1.10",proto:"TLSv1.3",info:"Server Hello + зашифрованное рукопожатие, 2 сегмента",size:"2.9 KB"},{n:6,time:"0.062s",src:"192.168.1.10",dst:"198.51.100.110",proto:"TLSv1.3",info:"Change Cipher Spec, Finished (зашифровано)",size:"118 B"},{n:7,time:"0.077s",src:"198.51.100.110",dst:"192.168.1.10",proto:"POP (TLS)",info:"+OK Dovecot ready.",size:"96 B"}] },
+
+  { id:"imap", name:"IMAP", desc:"Доступ к почте в интернете", cat:"app", status:"empty", osi:7, sub:"Internet Message Access Protocol",
+    text:"IMAP позволяет почтовым приложениям работать с ящиком, который остаётся на сервере. Папки, отметки «прочитано» и «помечено», а также удаления хранятся там, поэтому телефон, ноутбук и веб-почта видят один и тот же ящик. Сервер также может сообщать приложению о новой почте сразу по её приходе.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порты","993 (TLS), 143 (STARTTLS)"],["Транспортный","TCP"],["Модель","Почта остаётся на сервере"],["Синхронизирует","Папки и флаги"],["Описан в","RFC 9051, RFC 3501"]],
+    steps:[{n:1,t:"Защищённое подключение",d:"Порт 993, TLS с самого начала"},{n:2,t:"Вход",d:"Команды несут теги"},{n:3,t:"Открыть входящие",d:"SELECT папки"},{n:4,t:"Чтение письма",d:"FETCH и флаг \\Seen"},{n:5,t:"Ожидание новой почты",d:"IDLE: сервер сообщает сам"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"198.51.100.143",proto:"TCP",info:"53140 → 993 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.015s",src:"198.51.100.143",dst:"192.168.1.10",proto:"TCP",info:"993 → 53140 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.030s",src:"192.168.1.10",dst:"198.51.100.143",proto:"TCP",info:"53140 → 993 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.030s",src:"192.168.1.10",dst:"198.51.100.143",proto:"TLSv1.3",info:"Client Hello (SNI=imap.example.org)",size:"571 B"},{n:5,time:"0.045s",src:"198.51.100.143",dst:"192.168.1.10",proto:"TLSv1.3",info:"Server Hello + зашифрованное рукопожатие, 2 сегмента",size:"2.9 KB"},{n:6,time:"0.062s",src:"192.168.1.10",dst:"198.51.100.143",proto:"TLSv1.3",info:"Change Cipher Spec, Finished (зашифровано)",size:"118 B"},{n:7,time:"0.077s",src:"198.51.100.143",dst:"192.168.1.10",proto:"IMAP (TLS)",info:"* OK [CAPABILITY ...] Service ready",size:"144 B"}] },
+
+  { id:"ftp", name:"FTP", desc:"File Transfer Protocol", cat:"app", status:"empty", osi:7, sub:"File Transfer Protocol",
+    text:"FTP переносит файлы между клиентом и сервером. Он необычен тем, что использует два TCP-соединения: одно для команд и ответов и новое для каждого файла или списка. Он появился в начале 1970-х и передаёт всё, включая пароли, открытым текстом.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порты","21 управление, данные — разные"],["Соединения","Управление + одно на передачу"],["Шифрование","Нет (открытый текст)"],["Безопаснее","SFTP или FTPS (FTP + TLS)"],["Описан в","RFC 959"]],
+    steps:[{n:1,t:"Управляющее соединение",d:"Порт 21, открытый текст"},{n:2,t:"Вход",d:"USER и PASS, видны всем"},{n:3,t:"Пассивный режим",d:"Сервер называет порт данных"},{n:4,t:"Соединение данных",d:"Второе TCP-соединение"},{n:5,t:"Файл приходит",d:"Закрытие соединения означает конец"},{n:6,t:"Выход",d:"Закрытие управляющего соединения"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.21",proto:"TCP",info:"52800 → 21 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.015s",src:"203.0.113.21",dst:"192.168.1.10",proto:"TCP",info:"21 → 52800 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.030s",src:"192.168.1.10",dst:"203.0.113.21",proto:"TCP",info:"52800 → 21 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.045s",src:"203.0.113.21",dst:"192.168.1.10",proto:"FTP",info:"220 (vsFTPd 3.0.5)",size:"74 B"},{n:5,time:"0.060s",src:"192.168.1.10",dst:"203.0.113.21",proto:"FTP",info:"USER alice",size:"66 B"},{n:6,time:"0.075s",src:"203.0.113.21",dst:"192.168.1.10",proto:"FTP",info:"331 Please specify the password.",size:"88 B"},{n:7,time:"0.090s",src:"192.168.1.10",dst:"203.0.113.21",proto:"FTP",info:"PASS secret",size:"67 B"}] },
+
+  { id:"smb", name:"SMB", desc:"Общий доступ к файлам Windows", cat:"app", status:"empty", osi:7, sub:"Server Message Block (SMB 3)",
+    text:"SMB — то, как Windows делится файлами и принтерами: \\\\server\\share в Проводнике, подключённый сетевой диск, домашний NAS. На нём говорят и macOS, и Linux. По одному TCP-соединению на порт 445 клиент согласует версию, входит и подключается к общему ресурсу, а затем открывает, читает, пишет и закрывает файлы пронумерованными запросами.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","TCP 445"],["Версия","SMB 3.1.1"],["Вход","NTLM или Kerberos"],["Защита","Подпись, шифрование по желанию"],["Описан в","MS-SMB2 (Microsoft)"]],
+    steps:[{n:1,t:"Порт 445",d:"TCP-соединение с NAS"},{n:2,t:"Negotiate",d:"Согласование версии"},{n:3,t:"Вызов NTLM",d:"NAS отправляет случайное число"},{n:4,t:"Ответ NTLM",d:"Доказательство, а не пароль"},{n:5,t:"Подключение общего ресурса",d:"\\\\nas\\Documents"},{n:6,t:"Открытие файла",d:"Через CREATE"},{n:7,t:"Чтение",d:"Весь файл одним запросом"},{n:8,t:"Закрытие файла",d:"И держите 445 дома"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"192.168.1.20",proto:"TCP",info:"50532 → 445 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.001s",src:"192.168.1.20",dst:"192.168.1.10",proto:"TCP",info:"445 → 50532 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.002s",src:"192.168.1.10",dst:"192.168.1.20",proto:"TCP",info:"50532 → 445 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.002s",src:"192.168.1.10",dst:"192.168.1.20",proto:"SMB2",info:"Negotiate Protocol Request",size:"272 B"},{n:5,time:"0.004s",src:"192.168.1.20",dst:"192.168.1.10",proto:"SMB2",info:"Negotiate Protocol Response",size:"342 B"},{n:6,time:"0.006s",src:"192.168.1.10",dst:"192.168.1.20",proto:"SMB2",info:"Session Setup Request, NTLMSSP_NEGOTIATE",size:"220 B"},{n:7,time:"0.008s",src:"192.168.1.20",dst:"192.168.1.10",proto:"SMB2",info:"Session Setup Response, NTLMSSP_CHALLENGE",size:"321 B"}] },
+
+  { id:"ssh", name:"SSH", desc:"Secure Shell", cat:"app", status:"empty", osi:7, sub:"Secure Shell",
+    text:"SSH даёт вам зашифрованное и проверенное соединение с другим компьютером, чтобы выполнять на нём команды, копировать файлы (SFTP, scp) или передавать другие соединения. Сервер доказывает, кто он, ключом хоста; вы доказываете, кто вы, парой ключей или паролем.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","22"],["Транспортный","TCP"],["Сервер доказывает","Ключ хоста (known_hosts)"],["Вы доказываете","Пара ключей или пароль"],["Описан в","RFC 4251 – 4254"]],
+    steps:[{n:1,t:"Приветствие",d:"Версии, открытым текстом"},{n:2,t:"Согласование алгоритмов",d:"Списки KEXINIT, побеждает первое совпадение"},{n:3,t:"Обмен ключами",d:"Общие ключи и проверка ключа хоста"},{n:4,t:"Вход по ключу",d:"Подписать, а не отправлять секрет"},{n:5,t:"Открытие сеанса",d:"Каналы внутри одного соединения"},{n:6,t:"Ввод команды",d:"Каждая клавиша — пакет"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.22",proto:"TCP",info:"53210 → 22 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.015s",src:"203.0.113.22",dst:"192.168.1.10",proto:"TCP",info:"22 → 53210 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.030s",src:"192.168.1.10",dst:"203.0.113.22",proto:"TCP",info:"53210 → 22 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.030s",src:"192.168.1.10",dst:"203.0.113.22",proto:"SSH",info:"Client: SSH-2.0-OpenSSH_for_Windows_9.5",size:"87 B"},{n:5,time:"0.045s",src:"203.0.113.22",dst:"192.168.1.10",proto:"SSH",info:"Server: SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5",size:"96 B"},{n:6,time:"0.045s",src:"203.0.113.22",dst:"192.168.1.10",proto:"SSH",info:"Server: Key Exchange Init",size:"1174 B"},{n:7,time:"0.060s",src:"192.168.1.10",dst:"203.0.113.22",proto:"SSH",info:"Client: Key Exchange Init, 2 сегмента",size:"1.6 KB"}] },
+
+  { id:"httpproxy", name:"HTTP Proxy", desc:"Прямой прокси и CONNECT", cat:"app", status:"empty", osi:7, sub:"Прямой прокси и CONNECT для HTTPS",
+    text:"Прямой прокси получает веб-страницы за вас. Компании и школы используют его, чтобы фильтровать сайты, хранить копии популярных страниц и записывать, что уходит наружу; посещаемые сайты видят прокси, а не вас. Открытый HTTP проходит через него читаемым. Для HTTPS браузер просит у прокси туннель, и зашифрованное соединение проходит через него непрочитанным.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Типичные порты","8080, 3128"],["Страницы HTTP://","Получает прокси"],["Страницы HTTPS://","Туннель через CONNECT"],["Применяется для","Фильтрации, кэширования, журналов"],["Описан в","RFC 9110 (CONNECT: §9.3.6)"]],
+    steps:[{n:1,t:"Настройки прокси",d:"Браузер отправляет всё туда"},{n:2,t:"К прокси",d:"TCP на порт 8080"},{n:3,t:"Полный URL",d:"GET http://www.example.com/"},{n:4,t:"Прокси получает страницу",d:"Своё соединение с сервером"},{n:5,t:"Страница передана",d:"Страница, переданная дальше"},{n:6,t:"HTTPS: CONNECT",d:"CONNECT www.example.com:443"},{n:7,t:"В туннеле",d:"Прокси копирует, не читая"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"192.0.2.80",proto:"TCP",info:"52370 → 8080 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.010s",src:"192.0.2.80",dst:"192.168.1.10",proto:"TCP",info:"8080 → 52370 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.020s",src:"192.168.1.10",dst:"192.0.2.80",proto:"TCP",info:"52370 → 8080 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.020s",src:"192.168.1.10",dst:"192.0.2.80",proto:"HTTP",info:"GET http://www.example.com/ HTTP/1.1",size:"512 B"},{n:5,time:"0.036s",src:"192.0.2.80",dst:"203.0.113.10",proto:"TCP",info:"40210 → 80 [SYN] Seq=0",size:"74 B"},{n:6,time:"0.044s",src:"203.0.113.10",dst:"192.0.2.80",proto:"TCP",info:"80 → 40210 [SYN, ACK] Seq=0 Ack=1",size:"74 B"},{n:7,time:"0.052s",src:"192.0.2.80",dst:"203.0.113.10",proto:"TCP",info:"40210 → 80 [ACK] Seq=1 Ack=1",size:"66 B"}] },
+
+  { id:"socks5", name:"SOCKS5", desc:"Прокси Socket Secure", cat:"app", status:"empty", osi:5, sub:"Socket Secure, версия 5",
+    text:"SOCKS — прокси общего назначения. Если HTTP-прокси понимает веб-запросы, то SOCKS-прокси просто открывает соединение от вашего имени и копирует байты, каким бы ни был протокол: веб, почта, игры, SSH. Приложения используют его, чтобы попасть в сеть через один шлюз или скрыть свой адрес; его предоставляют и ssh -D, и Tor.",
+    chars:[["Уровень","Сеансовый (уровень 5)"],["Порт","1080"],["Несёт","Любой TCP и UDP"],["Вход","Нет, или пользователь и пароль"],["Предоставляют","ssh -D, Tor, прокси-серверы"],["Описан в","RFC 1928, RFC 1929"]],
+    steps:[{n:1,t:"К прокси",d:"TCP на порт 1080"},{n:2,t:"Приветствие",d:"Версия 5 и способ входа"},{n:3,t:"Куда?",d:"Подключиться к www.example.com:443"},{n:4,t:"В туннеле",d:"Копируется в обе стороны, без чтения"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"192.0.2.80",proto:"TCP",info:"52380 → 1080 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.010s",src:"192.0.2.80",dst:"192.168.1.10",proto:"TCP",info:"1080 → 52380 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.020s",src:"192.168.1.10",dst:"192.0.2.80",proto:"TCP",info:"52380 → 1080 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.020s",src:"192.168.1.10",dst:"192.0.2.80",proto:"SOCKS5",info:"Версия 5, 1 способ: без входа",size:"60 B"},{n:5,time:"0.030s",src:"192.0.2.80",dst:"192.168.1.10",proto:"SOCKS5",info:"Версия 5, выбранный способ: без входа",size:"60 B"},{n:6,time:"0.040s",src:"192.168.1.10",dst:"192.0.2.80",proto:"SOCKS5",info:"Подключиться к www.example.com:443",size:"76 B"},{n:7,time:"0.055s",src:"192.0.2.80",dst:"203.0.113.10",proto:"TCP",info:"40220 → 443 [SYN] Seq=0",size:"74 B"}] },
+
+  { id:"reverseproxy", name:"Reverse Proxy", desc:"Разгрузка TLS", cat:"app", status:"empty", osi:7, sub:"Разгрузка TLS (SSL)",
+    text:"Обратный прокси стоит перед серверами сайта: посетители подключаются к нему, а он передаёт их запросы серверу приложений за собой. Он может распределять нагрузку по многим серверам, хранить копии страниц и отражать атаки. Часто он также берёт на себя работу TLS, расшифровывая HTTPS на границе, чтобы серверы за ним общались открытым HTTP. Это и есть разгрузка SSL (или TLS).",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Посетители попадают на","Прокси, а не приложение"],["TLS заканчивается","На прокси (разгрузка)"],["Внутри","Открытый HTTP (или снова TLS)"]],
+    steps:[{n:1,t:"Парадная дверь",d:"Сертификат у прокси"},{n:2,t:"Здесь TLS заканчивается",d:"Разгрузка: работу TLS делает прокси"},{n:3,t:"В открытом виде",d:"Передан серверу приложений"},{n:4,t:"Приложение отвечает",d:"Тоже открытым HTTP"},{n:5,t:"Снова зашифровано",d:"Обычный ответ HTTPS"},{n:6,t:"Три варианта",d:"Разгрузить, перешифровать или пропустить"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52390 → 443 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.017s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"443 → 52390 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52390 → 443 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TLSv1.3",info:"Client Hello (SNI=www.example.com)",size:"571 B"},{n:5,time:"0.052s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TLSv1.3",info:"Server Hello + зашифрованное рукопожатие, 2 сегмента",size:"2.9 KB"},{n:6,time:"0.069s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TLSv1.3",info:"Change Cipher Spec, Finished (зашифровано)",size:"118 B"},{n:7,time:"0.069s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TLSv1.3",info:"Application Data (HTTP-запрос)",size:"486 B"}] },
+
+  // ---------- ОСНОВЫ (11) ----------
+  { id:"tcp", name:"TCP", desc:"Transmission Control Protocol", cat:"core", status:"empty", osi:4, sub:"Transmission Control Protocol",
+    text:"TCP превращает доставку пакетов в интернете «как получится» в надёжный упорядоченный поток байтов. Он нумерует каждый байт, подтверждает полученное, повторяет потерянное и регулирует темп отправителя, чтобы не перегрузить ни другую сторону, ни сеть.",
+    chars:[["Уровень","Транспортный (уровень 4)"],["Соединение","Тройное рукопожатие"],["Надёжность","Номера последовательности + ACK"],["Восстановление","Повторная передача"],["Заголовок","20–60 байт"],["Описан в","RFC 9293"]],
+    steps:[{n:1,t:"Открытие соединения",d:"Тройное рукопожатие"},{n:2,t:"Отправка данных",d:"Каждый байт пронумерован"},{n:3,t:"Два сегмента обратно",d:"Один из них теряется"},{n:4,t:"Пропуск замечен",d:"Дубликат ACK с SACK"},{n:5,t:"Повтор пропуска",d:"Только недостающие байты"},{n:6,t:"Закрытие соединения",d:"Каждая сторона прощается"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"49152 → 80 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.017s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"80 → 49152 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"49152 → 80 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"49152 → 80 [PSH, ACK] Seq=1 Ack=1 Len=78",size:"132 B"},{n:5,time:"0.051s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"80 → 49152 [ACK] Seq=1 Ack=79",size:"60 B"},{n:6,time:"0.052s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"80 → 49152 [ACK] Seq=1 Ack=79 Len=1460 ПОТЕРЯН",size:"1514 B",lost:true},{n:7,time:"0.052s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"80 → 49152 [PSH, ACK] Seq=1461 Ack=79 Len=1460",size:"1514 B"}] },
+
+  { id:"udp", name:"UDP", desc:"User Datagram Protocol", cat:"core", status:"empty", osi:4, sub:"User Datagram Protocol",
+    text:"UDP отправляет данные независимыми пакетами — датаграммами, без соединения, без подтверждений и без повторов. Поэтому он быстрый и лёгкий: подходит для голоса, видео, игр и DNS, где запоздавший ответ хуже пропавшего.",
+    chars:[["Уровень","Транспортный (уровень 4)"],["Соединение","Нет"],["Надёжность","Нет (без ACK и повторов)"],["Порядок","Не гарантирован"],["Заголовок","8 байт"],["Описан в","RFC 768"]],
+    steps:[{n:1,t:"Отправка сразу",d:"Без рукопожатия, сначала данные"},{n:2,t:"Поток датаграмм",d:"Одна каждые 20 ms, каждая сама по себе"},{n:3,t:"Потеря в пути",d:"Никто её не повторяет"},{n:4,t:"Приходят ответы",d:"Возвращается другой голос"},{n:5,t:"Решает приложение",d:"Надёжность — забота приложения"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.20",proto:"UDP",info:"50000 → 5004 Len=92",size:"134 B"},{n:2,time:"0.020s",src:"192.168.1.10",dst:"203.0.113.20",proto:"UDP",info:"50000 → 5004 Len=92",size:"134 B"},{n:3,time:"0.040s",src:"192.168.1.10",dst:"203.0.113.20",proto:"UDP",info:"50000 → 5004 Len=92",size:"134 B"},{n:4,time:"0.060s",src:"192.168.1.10",dst:"203.0.113.20",proto:"UDP",info:"50000 → 5004 Len=92",size:"134 B"},{n:5,time:"0.080s",src:"192.168.1.10",dst:"203.0.113.20",proto:"UDP",info:"50000 → 5004 Len=92",size:"134 B"},{n:6,time:"0.100s",src:"192.168.1.10",dst:"203.0.113.20",proto:"UDP",info:"50000 → 5004 Len=92",size:"134 B"},{n:7,time:"0.120s",src:"192.168.1.10",dst:"203.0.113.20",proto:"UDP",info:"50000 → 5004 Len=92 ПОТЕРЯН",size:"134 B",lost:true}] },
+
+  { id:"ip", name:"IP", desc:"Internet Protocol", cat:"core", status:"empty", osi:3, sub:"Internet Protocol",
+    text:"IP переносит пакеты между сетями: у каждого пакета есть адрес отправителя и адрес получателя, а каждый маршрутизатор выбирает следующий шаг по таблице маршрутов.",
+    chars:[["Уровень","Сетевой (уровень 3)"],["Адрес","IPv4 32 бита"],["Заголовок","20–60 байт"],["TTL","Ограничивает жизнь пакета"],["Описан в","RFC 791"]],
+    steps:[{n:1,t:"Формирование пакета",d:"Заголовок с адресами"},{n:2,t:"Маршрутизация",d:"Каждый роутер выбирает следующий шаг"},{n:3,t:"TTL уменьшается",d:"Защита от петель"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"IP",info:"IPv4 TTL=64 Proto=TCP",size:"20 B"},{n:2,time:"0.001s",src:"192.168.1.10",dst:"203.0.113.10",proto:"IP",info:"IPv4 TTL=63 Proto=TCP",size:"20 B"},{n:3,time:"0.002s",src:"192.168.1.10",dst:"203.0.113.10",proto:"IP",info:"IPv4 TTL=62 Proto=TCP",size:"20 B"}] },
+
+  { id:"bgp", name:"BGP", desc:"Маршрутизация между сетями", cat:"core", status:"empty", osi:7, sub:"Border Gateway Protocol",
+    text:"BGP соединяет автономные системы в интернете: он сообщает, какие сети доступны через каких соседей, и каждая автономная система выбирает лучший путь по своим правилам.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","TCP 179"],["Тип","Вектор путей"],["Описан в","RFC 4271"]],
+    steps:[{n:1,t:"BGP Open",d:"Установка сессии"},{n:2,t:"Update",d:"Анонс сетей"}],
+    packets:[{n:1,time:"0.000s",src:"10.0.0.1",dst:"10.0.0.2",proto:"TCP",info:"BGP OPEN",size:"—"},{n:2,time:"0.001s",src:"10.0.0.2",dst:"10.0.0.1",proto:"TCP",info:"BGP OPEN",size:"—"}] },
+
+  { id:"ipv6", name:"IPv6", desc:"Адреса и поиск соседей", cat:"core", status:"empty", osi:3, sub:"Internet Protocol version 6",
+    text:"IPv6 — следующая версия IP со 128-битными адресами. Вместо ARP используется поиск соседей (NDP), а заголовок устроен проще.",
+    chars:[["Уровень","Сетевой (уровень 3)"],["Адрес","128 бит"],["Заголовок","40 байт"],["Описан в","RFC 8200"]],
+    steps:[{n:1,t:"IPv6-пакет",d:"Адресация"},{n:2,t:"NDP",d:"Поиск соседей"}],
+    packets:[{n:1,time:"0.000s",src:"fe80::1",dst:"2001:db8::1",proto:"IP",info:"IPv6 Hop Limit=64",size:"40 B"},{n:2,time:"0.001s",src:"fe80::1",dst:"ff02::1",proto:"ICMPv6",info:"Neighbor Solicitation",size:"72 B"}] },
+
+  { id:"dns", name:"DNS", desc:"Domain Name System", cat:"core", status:"progress", osi:7, sub:"Domain Name System",
+    text:"DNS переводит имя в адрес. Клиент спрашивает резолвер, резолвер при необходимости обходит корневые, доменные и авторитативные серверы, а ответ кэшируется.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","UDP/TCP 53"],["Формат","Бинарный"],["Записи","A, AAAA, MX, NS, TXT"],["Описан в","RFC 1035"]],
+    steps:[{n:1,t:"DNS-запрос",d:"A-запись"},{n:2,t:"DNS-ответ",d:"IP найден"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"8.8.8.8",proto:"DNS",info:"Standard query A www.example.com",size:"75 B"},{n:2,time:"0.012s",src:"8.8.8.8",dst:"192.168.1.10",proto:"DNS",info:"Standard query response A 203.0.113.10",size:"91 B"},{n:3,time:"0.013s",src:"192.168.1.10",dst:"8.8.8.8",proto:"DNS",info:"Standard query AAAA www.example.com",size:"75 B"},{n:4,time:"0.025s",src:"8.8.8.8",dst:"192.168.1.10",proto:"DNS",info:"Standard query response AAAA 2001:db8::10",size:"103 B"}] },
+
+  { id:"doh", name:"DNS over HTTPS", desc:"Приватные DNS-запросы", cat:"core", status:"done", osi:7, sub:"DNS поверх HTTPS",
+    text:"DNS over HTTPS заворачивает DNS-запрос в HTTPS-туннель. По пути запросы выглядят как обычный HTTPS-трафик к резолверу, но сам резолвер по-прежнему читает каждое имя. Если сайт поддерживает Encrypted Client Hello, имя в TLS Client Hello будет скрыто, иначе виден IP сайта и, возможно, имя.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","443"],["Транспорт","TCP"],["Резолвер","Видит каждое имя"],["Альтернатива","DNS over TLS (порт 853)"],["Описан в","RFC 8484"]],
+    steps:[{n:1,t:"Запрос клиента",d:"Браузер готовит запрос https://"},{n:2,t:"Соединение",d:"TLS-сессия с резолвером"},{n:3,t:"DNS-запрос",d:"Внутри HTTPS"},{n:4,t:"DNS-ответ",d:"Возвращается по тому же пути"},{n:5,t:"Что всё ещё видно",d:"Скрыто по пути, но не от резолвера"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"8.8.8.8",proto:"DNS",info:"Standard query A www.example.com",size:"75 B"},{n:2,time:"0.012s",src:"8.8.8.8",dst:"192.168.1.10",proto:"DNS",info:"Standard query response A 203.0.113.10",size:"91 B"},{n:3,time:"0.024s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52344 → 443 [SYN] Seq=0",size:"66 B"},{n:4,time:"0.041s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"443 → 52344 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:5,time:"0.058s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TLSv1.3",info:"Client Hello (SNI=dns.google)",size:"512 B"},{n:6,time:"0.076s",src:"192.168.1.10",dst:"203.0.113.10",proto:"HTTPS",info:"POST /dns-query (A www.example.com)",size:"620 B"},{n:7,time:"0.090s",src:"203.0.113.10",dst:"192.168.1.10",proto:"HTTPS",info:"200 OK (A 203.0.113.10)",size:"740 B"}] },
+
+  { id:"dnssec", name:"DNSSEC", desc:"Подписанные ответы DNS", cat:"core", status:"empty", osi:7, sub:"DNS Security Extensions",
+    text:"DNSSEC добавляет к DNS-ответам криптографические подписи. Резолвер может проверить, что запись действительно опубликована владельцем зоны и не была подменена по пути.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","53"],["Тип","Криптографические подписи"],["Записи","RRSIG, DNSKEY, DS"],["Описан в","RFC 4033–4035"]],
+    steps:[{n:1,t:"Запрос с DO",d:"Клиент просит DNSSEC-данные"},{n:2,t:"Ответ с RRSIG",d:"Подпись проверяется"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"8.8.8.8",proto:"DNS",info:"Standard query A www.example.com (DO)",size:"83 B"},{n:2,time:"0.012s",src:"8.8.8.8",dst:"192.168.1.10",proto:"DNS",info:"Response A + RRSIG",size:"187 B"}] },
+
+  { id:"dhcp", name:"DHCP", desc:"Динамическая настройка узлов", cat:"core", status:"empty", osi:7, sub:"Dynamic Host Configuration Protocol",
+    text:"DHCP выдаёт устройству IP-адрес, маску, шлюз и DNS-серверы. Обмен идёт по схеме Discover → Offer → Request → Ack.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порты","UDP 67/68"],["Процесс","DORA"],["Описан в","RFC 2131"]],
+    steps:[{n:1,t:"Discover",d:"Поиск сервера"},{n:2,t:"Offer",d:"Предложение адреса"},{n:3,t:"Request",d:"Запрос адреса"},{n:4,t:"Ack",d:"Подтверждение"}],
+    packets:[{n:1,time:"0.000s",src:"0.0.0.0",dst:"255.255.255.255",proto:"UDP",info:"DHCP Discover",size:"342 B"},{n:2,time:"0.010s",src:"192.168.1.1",dst:"255.255.255.255",proto:"UDP",info:"DHCP Offer 192.168.1.10",size:"342 B"},{n:3,time:"0.020s",src:"0.0.0.0",dst:"255.255.255.255",proto:"UDP",info:"DHCP Request 192.168.1.10",size:"342 B"},{n:4,time:"0.030s",src:"192.168.1.1",dst:"255.255.255.255",proto:"UDP",info:"DHCP Ack",size:"342 B"}] },
+
+  { id:"icmp", name:"ICMP", desc:"Управляющие сообщения интернета", cat:"core", status:"empty", osi:3, sub:"Internet Control Message Protocol",
+    text:"ICMP передаёт служебные сообщения: недоступность, превышение TTL, эхо-запросы. На нём построены ping и traceroute.",
+    chars:[["Уровень","Сетевой (уровень 3)"],["Транспорт","IP"],["Типы","Echo, Destination Unreachable, Time Exceeded"],["Описан в","RFC 792"]],
+    steps:[{n:1,t:"Echo Request",d:"Ping"},{n:2,t:"Echo Reply",d:"Ответ"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"ICMP",info:"Echo (ping) request",size:"74 B"},{n:2,time:"0.015s",src:"203.0.113.10",dst:"192.168.1.10",proto:"ICMP",info:"Echo (ping) reply",size:"74 B"}] },
+
+  { id:"igmp", name:"IGMP", desc:"Группы multicast", cat:"core", status:"empty", osi:3, sub:"Internet Group Management Protocol",
+    text:"IGMP сообщает маршрутизатору, что хост хочет получать multicast-трафик определённой группы.",
+    chars:[["Уровень","Сетевой (уровень 3)"],["Транспорт","IP"],["Назначение","Multicast-группы"],["Описан в","RFC 1112"]],
+    steps:[{n:1,t:"Membership Report",d:"Вступление в группу"},{n:2,t:"Query",d:"Опрос маршрутизатором"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"224.0.0.22",proto:"IGMP",info:"Membership Report v3",size:"54 B"},{n:2,time:"0.010s",src:"192.168.1.1",dst:"224.0.0.1",proto:"IGMP",info:"Membership Query",size:"54 B"}] },
+
+  // ---------- БЕЗОПАСНОСТЬ (9) ----------
+  { id:"ntp", name:"NTP", desc:"Network Time Protocol", cat:"sec", status:"empty", osi:7, sub:"Network Time Protocol",
+    text:"NTP синхронизирует часы устройств с точностью до миллисекунд, опираясь на иерархию серверов времени.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","UDP 123"],["Описан в","RFC 5905"]],
+    steps:[{n:1,t:"Запрос времени",d:"Клиент спрашивает"},{n:2,t:"Ответ",d:"Сервер возвращает время"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.40",proto:"UDP",info:"NTP Client Request",size:"90 B"},{n:2,time:"0.015s",src:"203.0.113.40",dst:"192.168.1.10",proto:"UDP",info:"NTP Server Response",size:"90 B"}] },
+
+  { id:"tlsssl", name:"TLS/SSL", desc:"Transport Layer Security", cat:"sec", status:"empty", osi:6, sub:"Transport Layer Security",
+    text:"TLS ставит защищённый канал поверх TCP. Он доказывает подлинность сервера сертификатом, согласует свежие ключи, а затем шифрует и проверяет всё, что передаётся. Внутри него работают HTTPS, защищённая почта и многие другие протоколы. SSL — название его предшественника.",
+    chars:[["Место","Между TCP и приложением"],["Уровень OSI","Часто относят к 6"],["Текущая","TLS 1.3 (RFC 8446)"],["Устаревшие","SSL 2 и 3, TLS 1.0 и 1.1"],["Доказывает","Подлинность сервера (сертификат)"],["Порт","Порт приложения (443, 993 ...)"]],
+    steps:[{n:1,t:"Client Hello",d:"Всё, что поддерживает браузер"},{n:2,t:"Server Hello",d:"Выбор сделан, ключи вычислены"},{n:3,t:"Сертификат",d:"Кто такой сервер — доказано"},{n:4,t:"Finished",d:"Один круговой обмен, затем данные"},{n:5,t:"Зашифрованные данные",d:"Записи, теги и билеты"},{n:6,t:"Закрытие",d:"close_notify, затем TCP"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52411 → 443 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.017s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TCP",info:"443 → 52411 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TCP",info:"52411 → 443 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.034s",src:"192.168.1.10",dst:"203.0.113.10",proto:"TLSv1.3",info:"Client Hello (SNI=www.example.com), 2 сегмента",size:"1.9 KB"},{n:5,time:"0.052s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TLSv1.3",info:"Server Hello, Change Cipher Spec (+ зашифровано)",size:"1514 B"},{n:6,time:"0.052s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TLSv1.3",info:"Зашифрованное рукопожатие (продолжение)",size:"1514 B"},{n:7,time:"0.052s",src:"203.0.113.10",dst:"192.168.1.10",proto:"TLSv1.3",info:"Зашифрованное рукопожатие (сертификат, проверка, Finished)",size:"1084 B"}] },
+
+  { id:"wireguard", name:"WireGuard", desc:"Современный VPN", cat:"sec", status:"empty", osi:3, sub:"Современный VPN",
+    text:"VPN несёт ваш трафик внутри зашифрованного туннеля к VPN-серверу, который отправляет его дальше в интернет. В Wi-Fi кафе остальные видят только зашифрованные пакеты, идущие к VPN-серверу; сайты видят адрес VPN-сервера вместо вашего. WireGuard — современный VPN: немного кода, один фиксированный набор современных алгоритмов и рукопожатие из двух сообщений.",
+    chars:[["Уровень","Сетевой (уровень 3)"],["Транспортный","UDP (по умолчанию 51820)"],["Рукопожатие","2 сообщения, 1 круговой обмен"],["Криптография","Curve25519, ChaCha20-Poly1305"],["Идентификация","Открытые ключи, как в SSH"],["Описан в","Описание WireGuard (whitepaper)"]],
+    steps:[{n:1,t:"Однократная настройка",d:"Ключи, а не пароли"},{n:2,t:"Рукопожатие",d:"Два сообщения, один круговой обмен"},{n:3,t:"В туннеле",d:"Пакет внутри пакета"},{n:4,t:"В интернет",d:"Расшифрован и отправлен дальше"},{n:5,t:"Обратный путь",d:"Снова запечатан, для ноутбука"},{n:6,t:"Поддержание туннеля",d:"Keepalive и новые ключи"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"192.0.2.51",proto:"WireGuard",info:"Handshake Initiation, sender=0x9d3c58e1",size:"190 B"},{n:2,time:"0.016s",src:"192.0.2.51",dst:"192.168.1.10",proto:"WireGuard",info:"Handshake Response, sender=0x4f2a7c13, receiver=0x9d3c58e1",size:"134 B"},{n:3,time:"0.031s",src:"192.168.1.10",dst:"192.0.2.51",proto:"WireGuard",info:"Transport Data, receiver=0x4f2a7c13, counter=0",size:"138 B"},{n:4,time:"0.046s",src:"192.0.2.51",dst:"203.0.113.10",proto:"TCP",info:"52344 → 443 [SYN] Seq=0",size:"66 B"},{n:5,time:"0.056s",src:"203.0.113.10",dst:"192.0.2.51",proto:"TCP",info:"443 → 52344 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:6,time:"0.066s",src:"192.0.2.51",dst:"192.168.1.10",proto:"WireGuard",info:"Transport Data, receiver=0x9d3c58e1, counter=0",size:"138 B"},{n:7,time:"25.031s",src:"192.168.1.10",dst:"192.0.2.51",proto:"WireGuard",info:"Keepalive, receiver=0x4f2a7c13, counter=1",size:"74 B"}] },
+
+  { id:"ipsec", name:"IPsec", desc:"IKEv2 и ESP", cat:"sec", status:"empty", osi:3, sub:"IP Security",
+    text:"IPsec защищает сами IP-пакеты. IKEv2 всё подготавливает: стороны согласуют алгоритмы, создают ключи и доказывают, кто они, сертификатами или другими учётными данными. Затем ESP несёт каждый пакет зашифрованным внутри другого. IPsec соединяет офисы и подключает ноутбуки к корпоративным сетям, он встроен в большинство операционных систем и межсетевых экранов.",
+    chars:[["Уровень","Сетевой (уровень 3)"],["Установка","IKEv2, UDP 500"],["За NAT","UDP 4500"],["Данные","ESP (протокол IP 50)"],["Идентификация","Сертификаты, EAP, ключи"],["Описан в","RFC 7296, RFC 4303"]],
+    steps:[{n:1,t:"IKE_SA_INIT",d:"Согласовать алгоритмы, обменяться ключами"},{n:2,t:"На пути NAT",d:"Поэтому всё переходит на порт 4500"},{n:3,t:"IKE_AUTH",d:"Докажите, кто вы, — зашифрованно"},{n:4,t:"В туннель",d:"Весь пакет, зашифрован"},{n:5,t:"Туда и обратно",d:"Через шлюз и обратно домой"},{n:6,t:"Какой VPN?",d:"IPsec или WireGuard"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"192.0.2.51",proto:"ISAKMP",info:"IKE_SA_INIT MID=00 Initiator Request",size:"242 B"},{n:2,time:"0.017s",src:"192.0.2.51",dst:"192.168.1.10",proto:"ISAKMP",info:"IKE_SA_INIT MID=00 Responder Response",size:"242 B"},{n:3,time:"0.034s",src:"192.168.1.10",dst:"192.0.2.51",proto:"ISAKMP",info:"IKE_AUTH MID=01 Initiator Request",size:"1230 B"},{n:4,time:"0.052s",src:"192.0.2.51",dst:"192.168.1.10",proto:"ISAKMP",info:"IKE_AUTH MID=01 Responder Response",size:"1182 B"},{n:5,time:"0.070s",src:"192.168.1.10",dst:"192.0.2.51",proto:"ESP",info:"ESP (SPI=0xc5a1e7d2)",size:"130 B"},{n:6,time:"0.085s",src:"192.0.2.51",dst:"203.0.113.10",proto:"TCP",info:"52344 → 443 [SYN] Seq=0",size:"66 B"},{n:7,time:"0.095s",src:"203.0.113.10",dst:"192.0.2.51",proto:"TCP",info:"443 → 52344 [SYN, ACK] Seq=0 Ack=1",size:"66 B"}] },
+
+  { id:"ethernet", name:"Ethernet", desc:"Кадры и коммутаторы", cat:"sec", status:"empty", osi:2, sub:"Ethernet и коммутаторы",
+    text:"Ethernet несёт почти каждую проводную сеть, а точки доступа Wi-Fi передают ему свой трафик. У каждой сетевой карты есть 48-битный MAC-адрес. Кадр говорит, для какой карты он предназначен и какая карта его отправила, а коммутатор доставляет его: по кадрам, которые видит, он узнаёт, за каким портом находится каждый адрес, и отправляет каждый кадр только туда, куда нужно.",
+    chars:[["Уровень","Канальный (уровень 2)"],["Адрес","48-битный MAC"],["Заголовок","14 байт плюс 4 байта FCS"],["Размер кадра","От 64 до 1518 байт"],["Скорости","10 Mb/s to 800 Gb/s"],["Описан в","IEEE 802.3"]],
+    steps:[{n:1,t:"У кого NAS?",d:"Широковещательный запрос спрашивает MAC"},{n:2,t:"Выучить, затем разослать",d:"Коммутатор запоминает, где ноутбук"},{n:3,t:"Отвечает только NAS",d:"Ответ идёт в один порт"},{n:4,t:"Из порта в порт",d:"Кадры идут только куда нужно"},{n:5,t:"За пределы сети",d:"Кадр для маршрутизатора"},{n:6,t:"Новый кадр",d:"Каждый прыжок перепаковывает пакет"}],
+    packets:[{n:1,time:"0.000000s",src:"00:00:5e:00:53:10",dst:"Broadcast",proto:"ARP",info:"Вход, порт 1 · Who has 192.168.1.20? Tell 192.168.1.10",size:"60 B"},{n:2,time:"0.000005s",src:"00:00:5e:00:53:10",dst:"Broadcast",proto:"ARP",info:"Выход, порт 2 (во все) · Who has 192.168.1.20?",size:"60 B"},{n:3,time:"0.000005s",src:"00:00:5e:00:53:10",dst:"Broadcast",proto:"ARP",info:"Выход, порт 8 (во все) · Who has 192.168.1.20?",size:"60 B"},{n:4,time:"0.000052s",src:"00:00:5e:00:53:20",dst:"00:00:5e:00:53:10",proto:"ARP",info:"Вход, порт 2 · 192.168.1.20 is at 00:00:5e:00:53:20",size:"60 B"},{n:5,time:"0.000057s",src:"00:00:5e:00:53:20",dst:"00:00:5e:00:53:10",proto:"ARP",info:"Выход только через порт 1 · 192.168.1.20 is at 00:00:5e:00:53:20",size:"60 B"},{n:6,time:"0.000231s",src:"192.168.1.10",dst:"192.168.1.20",proto:"TCP",info:"Вход, порт 1 · 50532 → 445 [SYN]",size:"66 B"},{n:7,time:"0.000236s",src:"192.168.1.10",dst:"192.168.1.20",proto:"TCP",info:"Выход, порт 2 · 50532 → 445 [SYN]",size:"66 B"}] },
+
+  { id:"pppoe", name:"PPPoE", desc:"Вход в широкополосную сеть", cat:"sec", status:"empty", osi:2, sub:"Протокол «точка-точка» поверх Ethernet",
+    text:"PPPoE — способ маршрутизатора найти сервер доступа провайдера и открыть сеанс: согласовать настройки, войти с именем и паролем, получить IP. Каждый пакет несёт 8-байтовый заголовок PPPoE.",
+    chars:[["Уровень","Канальный (уровень 2)"],["Обнаружение","PADI, PADO, PADR, PADS"],["Вход","CHAP или PAP"],["Адрес","Через IPCP"],["Накладные расходы","8 байт (MTU 1492)"]],
+    steps:[{n:1,t:"Есть кто?",d:"Маршрутизатор ищет сервер доступа"},{n:2,t:"Выбрать сервер",d:"Номер сеанса для линии"},{n:3,t:"Настройки соединения",d:"LCP согласует размер и вход"},{n:4,t:"Вход",d:"Проверка пароля"},{n:5,t:"Получить адрес",d:"IPCP выдаёт публичный IP"},{n:6,t:"В сети",d:"Каждый пакет в 8-байтовой обёртке"}],
+    packets:[{n:1,time:"0.000s",src:"00:00:5e:00:53:02",dst:"Broadcast",proto:"PPPoED",info:"Active Discovery Initiation (PADI)",size:"60 B"},{n:2,time:"0.006s",src:"00:00:5e:00:53:fe",dst:"00:00:5e:00:53:02",proto:"PPPoED",info:"Active Discovery Offer (PADO) AC-Name='bng-1.example.net'",size:"73 B"},{n:3,time:"0.011s",src:"00:00:5e:00:53:02",dst:"00:00:5e:00:53:fe",proto:"PPPoED",info:"Active Discovery Request (PADR)",size:"60 B"},{n:4,time:"0.017s",src:"00:00:5e:00:53:02",dst:"00:00:5e:00:53:02",proto:"PPPoED",info:"Active Discovery Session-confirmation (PADS)",size:"60 B"},{n:5,time:"0.022s",src:"00:00:5e:00:53:02",dst:"00:00:5e:00:53:fe",proto:"PPP LCP",info:"Configuration Request",size:"60 B"},{n:6,time:"0.026s",src:"00:00:5e:00:53:fe",dst:"00:00:5e:00:53:02",proto:"PPP LCP",info:"Configuration Ack",size:"60 B"},{n:7,time:"0.027s",src:"00:00:5e:00:53:fe",dst:"00:00:5e:00:53:02",proto:"PPP LCP",info:"Configuration Request",size:"60 B"}] },
+
+  { id:"wifi", name:"Wi-Fi", desc:"Подключение к сети (WPA2)", cat:"sec", status:"empty", osi:2, sub:"Wi-Fi (802.11) с WPA2",
+    text:"Wi-Fi передаёт сеть по радио. Прежде чем что-то отправить, устройство должно найти сеть, подключиться к ней и доказать, что знает пароль. В WPA2-Personal этим доказательством служит 4-шаговое рукопожатие: четыре коротких сообщения, превращающие пароль в свежие ключи шифрования, а сам пароль никогда не передаётся по воздуху.",
+    chars:[["Уровень","Канальный (уровень 2)"],["Стандарт","IEEE 802.11"],["Безопасность","WPA2: CCMP (AES)"],["Подключение","Probe, аутентификация, ассоциация"],["Ключи из","4-шагового рукопожатия"],["Описан в","IEEE 802.11-2020"]],
+    steps:[{n:1,t:"Поиск сети",d:"Beacon, затем probe"},{n:2,t:"Подключение к сети",d:"Две формальности: привет, затем вход"},{n:3,t:"Сообщения 1 и 2",d:"4-шаговое рукопожатие: nonce"},{n:4,t:"Сообщения 3 и 4",d:"4-шаговое рукопожатие: ключи"},{n:5,t:"Теперь зашифровано",d:"И что ещё может сделать подслушивающий"}],
+    packets:[{n:1,time:"0.000s",src:"00:00:5e:00:53:01",dst:"Broadcast",proto:"802.11",info:"Beacon, SSID \"HomeNet\"",size:"279 B"},{n:2,time:"0.035s",src:"00:00:5e:00:53:10",dst:"Broadcast",proto:"802.11",info:"Probe Request, any SSID",size:"134 B"},{n:3,time:"0.036s",src:"00:00:5e:00:53:01",dst:"00:00:5e:00:53:10",proto:"802.11",info:"Probe Response, SSID \"HomeNet\"",size:"267 B"},{n:4,time:"0.050s",src:"00:00:5e:00:53:10",dst:"00:00:5e:00:53:01",proto:"802.11",info:"Authentication (Open System), 1 of 2",size:"30 B"},{n:5,time:"0.051s",src:"00:00:5e:00:53:01",dst:"00:00:5e:00:53:10",proto:"802.11",info:"Authentication (Open System), 2 of 2",size:"30 B"},{n:6,time:"0.052s",src:"00:00:5e:00:53:10",dst:"00:00:5e:00:53:01",proto:"802.11",info:"Association Request, SSID \"HomeNet\"",size:"155 B"},{n:7,time:"0.054s",src:"00:00:5e:00:53:01",dst:"00:00:5e:00:53:10",proto:"802.11",info:"Association Response, AID 1",size:"200 B"}] },
+
+  { id:"wpa3", name:"WPA3", desc:"Wi-Fi Protected Access 3", cat:"sec", status:"empty", osi:2, sub:"Wi-Fi Protected Access 3",
+    text:"WPA3 — текущий стандарт безопасности Wi-Fi. Его режим Personal сохраняет простой общий пароль, но меняет способ проверки: SAE, обмен паролем, который нельзя атаковать офлайн по записи, даёт каждому соединению свежий ключ. Он также делает обязательными защищённые кадры управления.",
+    chars:[["Уровень","Канальный (уровень 2)"],["Проверка пароля","SAE (Dragonfly)"],["Затем","4-шаговое рукопожатие"],["Обязательны","Защищённые кадры управления"],["С","2018"],["Описан в","IEEE 802.11-2020, RFC 7664"]],
+    steps:[{n:1,t:"Сеть WPA3",d:"Beacon требует SAE"},{n:2,t:"SAE Commit",d:"Каждая сторона фиксирует пароль"},{n:3,t:"SAE Confirm",d:"Доказательство без пароля"},{n:4,t:"Вход, рукопожатие",d:"Затем 4-шаговое рукопожатие, как в WPA2"},{n:5,t:"Почему это безопаснее",d:"Поддельные отключения перестают работать"}],
+    packets:[{n:1,time:"0.000s",src:"00:00:5e:00:53:01",dst:"Broadcast",proto:"802.11",info:"Beacon, SSID \"HomeNet\"",size:"279 B"},{n:2,time:"0.040s",src:"00:00:5e:00:53:10",dst:"00:00:5e:00:53:01",proto:"802.11",info:"Authentication (SAE), Commit",size:"128 B"},{n:3,time:"0.043s",src:"00:00:5e:00:53:01",dst:"00:00:5e:00:53:10",proto:"802.11",info:"Authentication (SAE), Commit",size:"128 B"},{n:4,time:"0.046s",src:"00:00:5e:00:53:10",dst:"00:00:5e:00:53:01",proto:"802.11",info:"Authentication (SAE), Confirm",size:"64 B"},{n:5,time:"0.048s",src:"00:00:5e:00:53:01",dst:"00:00:5e:00:53:10",proto:"802.11",info:"Authentication (SAE), Confirm",size:"64 B"},{n:6,time:"0.050s",src:"00:00:5e:00:53:10",dst:"00:00:5e:00:53:01",proto:"802.11",info:"Association Request, SSID \"HomeNet\"",size:"155 B"},{n:7,time:"0.052s",src:"00:00:5e:00:53:01",dst:"00:00:5e:00:53:10",proto:"802.11",info:"Association Response, AID 1",size:"200 B"}] },
+
+  { id:"modbus", name:"Modbus", desc:"Промышленное управление (OT)", cat:"sec", status:"empty", osi:7, sub:"Modbus/TCP для промышленного управления",
+    text:"Modbus — один из старейших и самых распространённых протоколов промышленного управления (OT, операционные технологии): на нём говорят ПЛК, датчики, приводы двигателей и счётчики на заводах, водоканалах и в зданиях. Клиент читает и записывает пронумерованные регистры и катушки (coils) на устройстве. Modbus/TCP переносит те же небольшие сообщения по порту TCP 502, без входа и без шифрования.",
+    chars:[["Уровень","Прикладной (уровень 7)"],["Порт","TCP 502"],["С","1979, Modicon"],["Данные","16-битные регистры, катушки вкл./выкл."],["Безопасность","Встроенной нет"]],
+    steps:[{n:1,t:"Порт 502",d:"TCP-соединение с ПЛК"},{n:2,t:"Чтение регистров",d:"Функция 3: четыре числа"},{n:3,t:"Запись уставки",d:"Функция 6: один регистр"},{n:4,t:"Запуск насоса",d:"Функция 5: катушка"},{n:5,t:"Исключение",d:"Нет такого регистра"},{n:6,t:"Никакой защиты",d:"Любой, кто до него доберётся"}],
+    packets:[{n:1,time:"0.000s",src:"192.168.1.10",dst:"192.168.1.20",proto:"TCP",info:"51874 → 502 [SYN] Seq=0",size:"66 B"},{n:2,time:"0.001s",src:"192.168.1.20",dst:"192.168.1.10",proto:"TCP",info:"502 → 51874 [SYN, ACK] Seq=0 Ack=1",size:"66 B"},{n:3,time:"0.002s",src:"192.168.1.10",dst:"192.168.1.20",proto:"TCP",info:"51874 → 502 [ACK] Seq=1 Ack=1",size:"60 B"},{n:4,time:"0.002s",src:"192.168.1.10",dst:"192.168.1.20",proto:"Modbus/TCP",info:"Query: Trans: 1; Unit: 1, Func: 3: Read Holding Registers",size:"66 B"},{n:5,time:"0.005s",src:"192.168.1.20",dst:"192.168.1.10",proto:"Modbus/TCP",info:"Response: Trans: 1; Unit: 1, Func: 3: Read Holding Registers",size:"71 B"},{n:6,time:"3.000s",src:"192.168.1.10",dst:"192.168.1.20",proto:"Modbus/TCP",info:"Query: Trans: 2; Unit: 1, Func: 6: Write Single Register",size:"66 B"},{n:7,time:"3.002s",src:"192.168.1.20",dst:"192.168.1.10",proto:"Modbus/TCP",info:"Response: Trans: 2; Unit: 1, Func: 6: Write Single Register",size:"66 B"}] }
+];
+
+// Контрольный подсчёт
+console.log("Всего протоколов:", protocols.length);
+console.log("Основы:", protocols.filter(p => p.cat === "core").length);
+console.log("Приложения:", protocols.filter(p => p.cat === "app").length);
+console.log("Безопасность:", protocols.filter(p => p.cat === "sec").length);
+
+const tabsData = [
+  { key:"all", label:"ВСЕ" },
+  { key:"core", label:"ОСНОВЫ" },
+  { key:"app", label:"ПРИЛОЖЕНИЯ" },
+  { key:"sec", label:"БЕЗОПАСНОСТЬ" }
+];
+
+let activeTab = "all";
+let selectedProtoId = "http";
+let activeStep = 1;
+
+const $ = sel => document.querySelector(sel);
+
+function getFilteredProtocols() {
+  return activeTab === "all" ? protocols : protocols.filter(p => p.cat === activeTab);
+}
+function getCount(cat) {
+  return cat === "all" ? protocols.length : protocols.filter(p => p.cat === cat).length;
+}
+
+function renderTabs() {
+  const el = $("#tabs");
+  el.innerHTML = tabsData.map(t => `
+    <button class="tab ${t.key === activeTab ? 'active' : ''}" data-key="${t.key}">
+      ${t.label} <span class="cnt">${getCount(t.key)}</span>
+    </button>
+  `).join("");
+  el.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeTab = btn.dataset.key;
+      renderTabs();
+      renderProtoList();
+    });
+  });
+}
+
+function renderProtoList() {
+  const list = $("#protoList");
+  const items = getFilteredProtocols();
+  list.innerHTML = items.map(p => {
+    const isSelected = p.id === selectedProtoId;
+    const dotClass = p.status === "done" ? "done" : p.status === "progress" ? "progress" : "empty";
+    const stepsHtml = (p.steps || []).map(s => `
+      <div class="step-item ${isSelected && s.n === activeStep ? 'active' : ''}" data-proto="${p.id}" data-step="${s.n}">
+        <div class="step-num">${s.n}</div>
+        <div>
+          <div class="step-t">${s.t}</div>
+          <div class="step-d">${s.d}</div>
+        </div>
+      </div>
+    `).join("");
+    return `
+      <div class="proto-item ${isSelected ? 'selected' : ''}" data-id="${p.id}">
+        <div class="proto-row" data-id="${p.id}">
+          <span class="dot ${dotClass}"></span>
+          <div class="proto-meta">
+            <div class="proto-name">${p.name}</div>
+            <div class="proto-desc">${p.desc}</div>
+          </div>
+          <span class="chev">${isSelected ? '⌄' : '›'}</span>
+        </div>
+        <div class="steps-list">${stepsHtml}</div>
+      </div>
+    `;
+  }).join("");
+
+  list.querySelectorAll(".proto-row").forEach(row => {
+    row.addEventListener("click", () => {
+      selectedProtoId = row.dataset.id;
+      activeStep = 1;
+      renderProtoList();
+      renderMain();
+    });
+  });
+  list.querySelectorAll(".step-item").forEach(st => {
+    st.addEventListener("click", (e) => {
+      e.stopPropagation();
+      selectedProtoId = st.dataset.proto;
+      activeStep = Number(st.dataset.step);
+      renderProtoList();
+      renderMain();
+    });
+  });
+}
+
+function renderMain() {
+  const p = protocols.find(x => x.id === selectedProtoId) || protocols[0];
+  if (!p) return;
+
+  const osiBar = $("#osiBar");
+  osiBar.innerHTML = `<span class="lbl">Уровень OSI:</span>` +
+    [1,2,3,4,5,6,7].map(n => `<span class="osi-btn ${n === p.osi ? 'active' : ''}">${n}</span>`).join("");
+
+  const ob = $("#overviewBody");
+  ob.innerHTML = `
+    <div class="proto-status">АКТИВЕН</div>
+    <div class="proto-title">${p.name}</div>
+    <div class="proto-sub">${p.sub || ''}</div>
+    <div class="proto-desc">${p.text || ''}</div>
+    <table class="char-table">
+      ${(p.chars || []).map(([k,v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}
+    </table>
+  `;
+
+  const pktBody = $("#pktBody");
+  pktBody.innerHTML = (p.packets || []).map(pkt => {
+    const lost = pkt.lost ? `<span class="lost-tag">ПОТЕРЯН</span>` : "";
+    return `
+      <tr data-pkt="${pkt.n}">
+        <td><span class="pkt-num" style="background:${pktColor(pkt.proto)}">${pkt.n}</span></td>
+        <td>${pkt.time}</td>
+        <td>${pkt.src}</td>
+        <td>${pkt.dst}</td>
+        <td><span class="badge ${pkt.proto}">${pkt.proto}</span></td>
+        <td>${pkt.info}${lost}</td>
+        <td>${pkt.size}</td>
+      </tr>
+    `;
+  }).join("");
+
+  pktBody.querySelectorAll("tr").forEach(tr => {
+    tr.addEventListener("click", () => {
+      pktBody.querySelectorAll("tr").forEach(r => r.classList.remove("active"));
+      tr.classList.add("active");
+      const n = Number(tr.dataset.pkt);
+      const pkt = (p.packets || []).find(x => x.n === n);
+      if (pkt) {
+        $("#pktDetail").innerHTML = `
+          <b>Пакет #${pkt.n} (${pkt.proto})</b><br>
+          ${pkt.time} • ${pkt.src} → ${pkt.dst}<br>
+          ${pkt.info} (${pkt.size})<br>
+          ${pkt.expl ? `<br><i>${pkt.expl}</i>` : ''}
+        `;
+      }
+    });
+  });
+
+  $("#pktDetail").innerHTML = "Выберите пакет в таблице, чтобы увидеть детали.";
+}
+
+function pktColor(proto) {
+  const map = { DNS:"#3b82f6", TCP:"#16a34a", UDP:"#db2777", HTTP:"#d97706", HTTPS:"#d97706", TLS:"#e11d48", "TLSv1.3":"#e11d48", QUIC:"#7c3aed", WireGuard:"#7c3aed", IPsec:"#7c3aed" };
+  return map[proto] || "#64748b";
+}
+
+renderTabs();
+renderProtoList();
+renderMain();
+</script>
+</body>
+</html>
